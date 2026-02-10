@@ -1,0 +1,87 @@
+#include <SoftwareSerial.h>
+
+// Создаем программный последовательный порт
+SoftwareSerial mySerial(2, 3); // RX, TX
+
+byte cmd[9] = {0xFF, 0x01, 0x86, 0x00, 0x00, 0x00, 0x00, 0x00, 0x79};
+unsigned char response[9]; // Массив для хранения ответа
+
+void setup() {
+  Serial.begin(9600);   // Последовательный порт для мониторинга
+  mySerial.begin(9600); // Последовательный порт для датчика
+  
+  Serial.println("Датчик CO2 MH-Z19 инициализирован");
+  Serial.println("Ожидание данных...");
+  delay(1000);
+}
+
+void loop() {
+  // Отправляем команду для чтения данных
+  mySerial.write(cmd, 9);
+  
+  // Читаем ответ
+  if (mySerial.available() > 0) {
+    int timeout = 0;
+    
+    // Ждем получения всех 9 байт
+    while (mySerial.available() < 9 && timeout < 10) {
+      timeout++;
+      delay(50);
+    }
+    
+    // Читаем данные
+    for (int i = 0; i < 9; i++) {
+      response[i] = mySerial.read();
+    }
+    
+    // Проверяем контрольную сумму
+    if (checkCRC(response)) {
+      // Преобразуем данные в ppm CO2
+      unsigned int ppm = (unsigned int)response[2] * 256 + (unsigned int)response[3];
+      
+      // Выводим данные
+      Serial.print("CO2: ");
+      Serial.print(ppm);
+      Serial.println(" ppm");
+      
+      // Дополнительная информация о качестве воздуха
+      printAirQuality(ppm);
+    } else {
+      Serial.println("Ошибка CRC");
+    }
+  }
+  
+  delay(5000); // Измерение каждые 5 секунд
+}
+
+// Функция проверки контрольной суммы
+bool checkCRC(unsigned char *packet) {
+  unsigned char crc = 0;
+  for (int i = 1; i < 8; i++) {
+    crc += packet[i];
+  }
+  crc = 255 - crc;
+  crc += 1;
+  
+  return crc == packet[8];
+}
+
+// Функция оценки качества воздуха
+void printAirQuality(unsigned int ppm) {
+  Serial.print("Качество воздуха: ");
+  
+  if (ppm <= 450) {
+    Serial.println("Отличное");
+  } else if (ppm <= 600) {
+    Serial.println("Хорошее");
+  } else if (ppm <= 1000) {
+    Serial.println("Удовлетворительное");
+  } else if (ppm <= 2000) {
+    Serial.println("Плохое");
+    Serial.println("Рекомендуется проветривание!");
+  } else {
+    Serial.println("Опасно!");
+    Serial.println("СРОЧНО ПРОВЕТРИТЕ ПОМЕЩЕНИЕ!");
+  }
+  Serial.println("-------------------");
+}
