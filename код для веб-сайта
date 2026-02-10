@@ -1,0 +1,193 @@
+<!DOCTYPE html><html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Карта Москвы с поиском</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />  <!-- Leaflet CSS -->  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f8fafc;
+      color: #020617;
+    }
+
+    #header {
+      text-align: center;
+      padding: 14px 10px;
+      font-size: 20px;
+      font-weight: bold;
+      background: #e5e7eb;
+      border-bottom: 1px solid #cbd5f5;
+    }
+
+    #search-panel {
+      padding: 10px;
+      background: #ffffff;
+      position: relative;
+      border-bottom: 1px solid #cbd5f5;
+    }
+
+    #search {
+      width: 300px;
+      padding: 8px;
+      font-size: 15px;
+      background: #ffffff;
+      color: #020617;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      outline: none;
+    }
+
+    #suggestions {
+      position: absolute;
+      top: 44px;
+      left: 10px;
+      background: #ffffff;
+      border: 1px solid #94a3b8;
+      width: 300px;
+      max-height: 220px;
+      overflow-y: auto;
+      z-index: 1000;
+      border-radius: 6px;
+    }
+
+    .suggestion {
+      padding: 8px;
+      cursor: pointer;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .suggestion:hover {
+      background: #e5e7eb;
+    }
+
+    #map {
+      height: calc(100vh - 140px);
+      width: 100%;
+    }
+
+    .leaflet-control-zoom a {
+      background: #ffffff !important;
+      color: #020617 !important;
+      border: 1px solid #94a3b8 !important;
+    }
+  </style></head>
+<body><div id="header">
+  Визуализация системы загрязнения атмосферы
+</div><div id="search-panel">
+  <b>Поиск адреса в Москве:</b>
+  <input type="text" id="search" placeholder="Например: Тверская 7" autocomplete="off" />
+  <div id="suggestions"></div>
+  <button id="searchBtn">Найти</button>
+</div><div id="map"></div><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
+  // Светлая карта (без тёмной темы)
+
+  const lightTiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+  });
+
+  const moscowBounds = L.latLngBounds(
+    [55.4899, 37.3193],
+    [56.1428, 38.1033]
+  );
+
+  const map = L.map('map', {
+    maxBounds: moscowBounds,
+    maxBoundsViscosity: 1.0,
+    minZoom: 10,
+    maxZoom: 18,
+    zoomControl: false,
+    attributionControl: false
+  }).setView([55.7558, 37.6173], 11);
+
+  lightTiles.addTo(map);
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+  let marker = null;
+  const searchInput = document.getElementById('search');
+  const suggestionsDiv = document.getElementById('suggestions');
+
+  async function searchPlace(query) {
+    if (!query) return;
+
+    // Поиск улиц Москвы + Московской области
+    const url = https://nominatim.openstreetmap.org/search? +
+      format=json&addressdetails=1&limit=1&countrycodes=ru& +
+      viewbox=36.0,56.8,39.0,54.9&bounded=1& +
+      q=${encodeURIComponent(query)};
+
+    const response = await fetch(url);
+    const data = await response.json();
+
+    // Фильтруем: только улицы/дороги
+    const street = data.find(item => item.class === 'highway' || item.type === 'residential');
+    if (!street) return;
+
+    const lat = Number(street.lat);
+    const lon = Number(street.lon);
+
+    if (marker) map.removeLayer(marker);
+    marker = L.marker([lat, lon]).addTo(map);
+    map.setView([lat, lon], 14);
+  }
+
+  async function showSuggestions() {
+    const query = searchInput.value;
+    if (query.length < 2) {
+      suggestionsDiv.innerHTML = '';
+      return;
+    }
+
+    // Подсказки по улицам Москвы и МО
+    const url = https://nominatim.openstreetmap.org/search? +
+      format=json&addressdetails=1&limit=7&countrycodes=ru& +
+      viewbox=36.0,56.8,39.0,54.9&bounded=1& +
+      q=${encodeURIComponent(query)};
+
+    const response = await fetch(url);
+    const data = await response.json();
+
+    suggestionsDiv.innerHTML = '';
+data
+      .filter(item => item.class === 'highway' || item.type === 'residential')
+      .forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'suggestion';
+        div.textContent = item.display_name;
+        div.addEventListener('click', () => {
+          searchInput.value = item.display_name;
+          suggestionsDiv.innerHTML = '';
+          searchPlace(item.display_name);
+        });
+        suggestionsDiv.appendChild(div);
+      });
+  }
+
+  searchInput.addEventListener('input', showSuggestions);
+
+  // === Пример: добавляем фиктивные данные датчика в Долгопрудном ===
+  (function addDolgoprudnySample() {
+    const dolgoprudnyData = {
+      // Долгопрудный (исправленные координаты)
+      lat: 55.9386,
+      lon: 37.5100,
+      temperature: -12,   // °C
+      humidity: 89,       // %
+      co2: 420,           // ppm
+      time: '18:00'
+    };
+
+    const popupContent = 
+      <div style="min-width:160px">
+        <strong>Долгопрудный</strong><br>
+        Время: ${dolgoprudnyData.time}<br>
+        Температура: ${dolgoprudnyData.temperature} °C<br>
+        Влажность: ${dolgoprudnyData.humidity} %<br>
+        CO₂: ${dolgoprudnyData.co2} ppm
+      </div>;
+
+    const m = L.marker([dolgoprudnyData.lat, dolgoprudnyData.lon]).addTo(map);
+    m.bindPopup(popupContent);
+  })();
+  document.getElementById('searchBtn').addEventListener('click', () => searchPlace(searchInput.value));
+</script></body>
+</html>
