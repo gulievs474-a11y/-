@@ -1,0 +1,77 @@
+#include <SoftwareSerial.h>
+#include <TinyGPS++.h>
+
+// Создаем объекты для работы с GPS
+TinyGPSPlus gps;
+SoftwareSerial gpsSerial(4, 3); // RX, TX
+
+void setup() {
+  // Инициализируем последовательные порты
+  Serial.begin(9600);
+  gpsSerial.begin(9600);
+  
+  Serial.println("GPS модуль инициализирован");
+  Serial.println("Ожидание данных со спутников...");
+  Serial.println("=================================");
+}
+
+void loop() {
+  // Читаем данные из GPS модуля
+  while (gpsSerial.available() > 0) {
+    if (gps.encode(gpsSerial.read())) {
+      displayGPSInfo();
+    }
+  }
+  
+  // Если долго нет данных
+  if (millis() > 5000 && gps.charsProcessed() < 10) {
+    Serial.println("Ошибка: GPS не подключен или не работает");
+    while(true);
+  }
+}
+
+void displayGPSInfo() {
+  Serial.print("Широта: ");
+  if (gps.location.isValid()) {
+    Serial.print(gps.location.lat(), 6);
+  } else {
+    Serial.print("Нет данных");
+  }
+  
+  Serial.print(" Долгота: ");
+  if (gps.location.isValid()) {
+    Serial.print(gps.location.lng(), 6);
+  } else {
+    Serial.print("Нет данных");
+  }
+  
+  Serial.println();
+  
+  Serial.print("Высота: ");
+  if (gps.altitude.isValid()) {
+    Serial.print(gps.altitude.meters());
+    Serial.print(" м");
+  } else {
+    Serial.print("Нет данных");
+  }
+  
+  Serial.println();
+  
+  Serial.print("Кол-во спутников: ");
+  if (gps.satellites.isValid()) {
+    Serial.print(gps.satellites.value());
+  } else {
+    Serial.print("Нет данных");
+  }
+  
+  Serial.print(" HDOP: ");
+  if (gps.hdop.isValid()) {
+    Serial.print(gps.hdop.hdop());
+  } else {
+    Serial.print("Нет данных");
+  }
+  
+  Serial.println();
+  Serial.println("=================================");
+  delay(2000); // Задержка между обновлениями
+}
