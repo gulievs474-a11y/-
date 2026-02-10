@@ -1,0 +1,38 @@
+#include <DHT.h>
+
+// Конфигурация
+#define DHTPIN 2      // Пин подключения датчика
+#define DHTTYPE DHT22 // Тип датчика
+
+// Инициализация датчика
+DHT dht(DHTPIN, DHTTYPE);
+
+void setup() {
+  Serial.begin(9600); // Открываем последовательный порт
+  Serial.println("Тестирование DHT22!");
+  
+  dht.begin(); // Запускаем датчик
+}
+
+void loop() {
+  delay(2000); // Ждем 2 секунды между измерениями
+  
+  // Чтение температуры и влажности
+  float humidity = dht.readHumidity();
+  float temperature = dht.readTemperature();
+  
+  // Проверка на ошибки чтения
+  if (isnan(humidity) || isnan(temperature)) {
+    Serial.println("Ошибка чтения с датчика DHT22!");
+    return;
+  }
+  
+  // Вывод данных
+  Serial.print("Влажность: ");
+  Serial.print(humidity);
+  Serial.print(" %\t");
+  
+  Serial.print("Температура: ");
+  Serial.print(temperature);
+  Serial.println(" °C");
+}
